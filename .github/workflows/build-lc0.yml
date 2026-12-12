@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
-          ref: ${{ github.event.inputs.lc0_ref || format('v{0}', startsWith(github.ref_name, 'lc0-') && substring(github.ref_name, 4) || 'master') }}
+          ref: ${{ github.event.inputs.lc0_ref || replace(github.ref_name, 'lc0-', 'v') }}
           submodules: recursive
 
       - name: Select Xcode and install build tools
@@ -59,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
-          ref: ${{ github.event.inputs.lc0_ref || format('v{0}', startsWith(github.ref_name, 'lc0-') && substring(github.ref_name, 4) || 'master') }}
+          ref: ${{ github.event.inputs.lc0_ref || replace(github.ref_name, 'lc0-', 'v') }}
           submodules: recursive
 
       - name: Setup MSVC environment
@@ -98,7 +98,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
-          ref: ${{ github.event.inputs.lc0_ref || format('v{0}', startsWith(github.ref_name, 'lc0-') && substring(github.ref_name, 4) || 'master') }}
+          ref: ${{ github.event.inputs.lc0_ref || replace(github.ref_name, 'lc0-', 'v') }}
           submodules: recursive
 
       - name: Install build dependencies
@@ -135,7 +135,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
-          ref: ${{ github.event.inputs.lc0_ref || format('v{0}', startsWith(github.ref_name, 'lc0-') && substring(github.ref_name, 4) || 'master') }}
+          ref: ${{ github.event.inputs.lc0_ref || replace(github.ref_name, 'lc0-', 'v') }}
           submodules: recursive
 
       - name: Install ROCm HIP toolchain and build dependencies
@@ -201,7 +201,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
-          ref: ${{ github.event.inputs.lc0_ref || format('v{0}', startsWith(github.ref_name, 'lc0-') && substring(github.ref_name, 4) || 'master') }}
+          ref: ${{ github.event.inputs.lc0_ref || replace(github.ref_name, 'lc0-', 'v') }}
           submodules: recursive
 
       - name: Configure and build (NVIDIA CUDA + cuDNN)
