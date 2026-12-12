@@ -1,0 +1,237 @@
+name: Build Lc0 Binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      lc0_ref:
+        description: 'Lc0 git tag, branch, or commit SHA to build'
+        required: true
+        default: 'master'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  # 1. macOS Apple Silicon (Metal GPU + Accelerate CPU fallback)
+  build-macos-metal:
+    runs-on: macos-15
+    steps:
+      - name: Checkout Lc0
+        uses: actions/checkout@v4
+        with:
+          repository: LeelaChessZero/lc0
+          ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
+          submodules: recursive
+
+      - name: Install build tools
+        run: brew install meson ninja
+
+      - name: Configure and build (Metal + Accelerate)
+        run: |
+          meson setup build \
+            --buildtype=release \
+            --force-fallback-for=abseil-cpp,zlib \
+            -Ddefault_library=static \
+            -Dprefer_static=true \
+            -Dmetal=enabled \
+            -Daccelerate=true \
+            -Dblas=true \
+            -Dgtest=false
+          ninja -C build
+          strip -x build/lc0
+          cp build/lc0 lc0-macos-arm64-metal
+
+      - name: Upload macOS binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: lc0-macos-arm64-metal
+          path: lc0-macos-arm64-metal
+
+  # 2. Windows x86_64 (DirectX 12 cross-vendor GPU + Eigen CPU fallback, static runtime)
+  build-windows-dx12:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Lc0
+        uses: actions/checkout@v4
+        with:
+          repository: LeelaChessZero/lc0
+          ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
+          submodules: recursive
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Meson and Ninja
+        run: pip install meson ninja
+
+      - name: Configure and build (DX12 + static Eigen)
+        shell: cmd
+        run: |
+          meson setup build ^
+            --buildtype=release ^
+            --force-fallback-for=abseil-cpp,zlib,eigen ^
+            -Db_vscrt=mt ^
+            -Ddefault_library=static ^
+            -Dprefer_static=true ^
+            -Ddx=true ^
+            -Dblas=true ^
+            -Dopenblas=false ^
+            -Dgtest=false
+          ninja -C build
+          copy build\lc0.exe lc0-windows-x64-dx12.exe
+
+      - name: Upload Windows binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: lc0-windows-x64-dx12
+          path: lc0-windows-x64-dx12.exe
+
+  # 3. Linux x86_64 Portable Static CPU Build (Eigen)
+  build-linux-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Lc0
+        uses: actions/checkout@v4
+        with:
+          repository: LeelaChessZero/lc0
+          ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build
+
+      - name: Configure and build (Static CPU)
+        run: |
+          meson setup build \
+            --buildtype=release \
+            --force-fallback-for=abseil-cpp,zlib,eigen \
+            -Ddefault_library=static \
+            -Dprefer_static=true \
+            -Dcpp_link_args="-static-libgcc -static-libstdc++" \
+            -Dblas=true \
+            -Dopenblas=false \
+            -Dgtest=false
+          ninja -C build
+          strip build/lc0
+          cp build/lc0 lc0-linux-x64-cpu
+
+      - name: Upload Linux CPU binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: lc0-linux-x64-cpu
+          path: lc0-linux-x64-cpu
+
+  # 4. Linux x86_64 AMD GPU Build (ROCm / HIP)
+  build-linux-amd-hip:
+    runs-on: ubuntu-latest
+    container:
+      image: rocm/dev-ubuntu-24.04:6.2.4-complete
+    steps:
+      - name: Checkout Lc0
+        uses: actions/checkout@v4
+        with:
+          repository: LeelaChessZero/lc0
+          ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
+          submodules: recursive
+
+      - name: Install Meson, Ninja, and OpenBLAS
+        run: |
+          apt-get update
+          apt-get install -y meson ninja-build libopenblas-dev zlib1g-dev hipblas-dev
+
+      - name: Configure and build (AMD HIP)
+        run: |
+          export PATH="/opt/rocm/bin:$PATH"
+          meson setup build \
+            --buildtype=release \
+            --force-fallback-for=abseil-cpp \
+            -Ddefault_library=static \
+            -Dprefer_static=true \
+            -Dhip=true \
+            -Damd_gfx="gfx1030,gfx1100,gfx1101,gfx1102,gfx1150" \
+            -Dblas=true \
+            -Dopenblas=true \
+            -Dgtest=false
+          ninja -C build
+          strip build/lc0
+          cp build/lc0 lc0-linux-x64-amd-hip
+
+      - name: Upload Linux AMD binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: lc0-linux-x64-amd-hip
+          path: lc0-linux-x64-amd-hip
+
+  # 5. Linux x86_64 NVIDIA GPU Build (CUDA + cuDNN)
+  build-linux-nvidia-cuda:
+    runs-on: ubuntu-latest
+    container:
+      image: nvidia/cuda:12.6.2-cudnn-devel-ubuntu24.04
+    steps:
+      - name: Checkout Lc0
+        uses: actions/checkout@v4
+        with:
+          repository: LeelaChessZero/lc0
+          ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
+          submodules: recursive
+
+      - name: Install Meson, Ninja, and OpenBLAS
+        run: |
+          apt-get update
+          apt-get install -y meson ninja-build libopenblas-dev zlib1g-dev
+
+      - name: Configure and build (NVIDIA CUDA + cuDNN)
+        run: |
+          meson setup build \
+            --buildtype=release \
+            --force-fallback-for=abseil-cpp \
+            -Ddefault_library=static \
+            -Dprefer_static=true \
+            -Dcuda=true \
+            -Dcudnn=true \
+            -Dblas=true \
+            -Dopenblas=true \
+            -Dgtest=false
+          ninja -C build
+          strip build/lc0
+          cp build/lc0 lc0-linux-x64-nvidia-cuda
+
+      - name: Upload Linux NVIDIA binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: lc0-linux-x64-nvidia-cuda
+          path: lc0-linux-x64-nvidia-cuda
+
+  # 6. Publish all 5 binaries to GitHub Releases when triggered by a v* tag
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - build-macos-metal
+      - build-windows-dx12
+      - build-linux-cpu
+      - build-linux-amd-hip
+      - build-linux-nvidia-cuda
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
