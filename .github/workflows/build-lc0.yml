@@ -133,19 +133,24 @@ jobs:
   # 4. Linux x86_64 AMD GPU Build (ROCm / HIP)
   build-linux-amd-hip:
     runs-on: ubuntu-latest
-    container:
-      image: rocm/dev-ubuntu-24.04:6.2.4-complete
     steps:
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y git meson ninja-build libopenblas-dev zlib1g-dev
       - name: Checkout Lc0
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
           ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
           submodules: recursive
+
+      - name: Install ROCm HIP toolchain and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg2 meson ninja-build libopenblas-dev zlib1g-dev
+          wget -q -O - https://repo.radeon.com/rocm/rocm.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/rocm.gpg
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.gpg] https://repo.radeon.com/rocm/apt/6.2.4 noble main" | sudo tee /etc/apt/sources.list.d/rocm.list
+          printf 'Package: *\nPin: release o=repo.radeon.com\nPin-Priority: 600\n' | sudo tee /etc/apt/preferences.d/rocm-pin-600
+          sudo apt-get update
+          sudo apt-get install -y hip-dev hipblas-dev rocm-device-libs
+
       - name: Configure and build (AMD HIP)
         run: |
           export PATH="/opt/rocm/bin:$PATH"
@@ -194,7 +199,6 @@ jobs:
             --force-fallback-for=abseil-cpp \
             -Ddefault_library=static \
             -Dprefer_static=true \
-            -Dcuda=true \
             -Dcudnn=true \
             -Dblas=true \
             -Dopenblas=true \
