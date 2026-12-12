@@ -141,10 +141,11 @@ jobs:
       - name: Install ROCm HIP toolchain and build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget gnupg2 perl meson ninja-build libopenblas-dev zlib1g-dev
+          sudo apt-get install -y wget gnupg2 perl meson ninja-build libopenblas-dev zlib1g-dev libxml2-16
           if ! ldconfig -p | grep -q "libxml2.so.2"; then
-            LIBXML2_SO=$(find /usr/lib -name "libxml2.so.*" | head -n 1)
-            sudo ln -sf "$LIBXML2_SO" /usr/local/lib/libxml2.so.2
+            LIBXML2_SO=$(find /usr/lib /lib -name "libxml2.so.*" 2>/dev/null | head -n 1)
+            echo "Found libxml2: $LIBXML2_SO"
+            sudo ln -sf "$LIBXML2_SO" /usr/lib/x86_64-linux-gnu/libxml2.so.2
             sudo ldconfig
           fi
           wget -q -O - https://repo.radeon.com/rocm/rocm.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/rocm.gpg
@@ -210,7 +211,6 @@ jobs:
             --force-fallback-for=abseil-cpp \
             -Ddefault_library=static \
             -Dprefer_static=true \
-
             -Dcudnn=true \
             -Dblas=true \
             -Dopenblas=true \
