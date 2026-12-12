@@ -144,12 +144,11 @@ jobs:
           sudo apt-get install -y wget gnupg2 perl meson ninja-build libopenblas-dev zlib1g-dev libxml2-16
           if ! ldconfig -p | grep -q "libxml2.so.2"; then
             LIBXML2_SO=$(find /usr/lib /lib -name "libxml2.so.*" 2>/dev/null | head -n 1)
-            echo "Found libxml2: $LIBXML2_SO"
             sudo ln -sf "$LIBXML2_SO" /usr/lib/x86_64-linux-gnu/libxml2.so.2
             sudo ldconfig
           fi
           wget -q -O - https://repo.radeon.com/rocm/rocm.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/rocm.gpg
-          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.gpg] https://repo.radeon.com/rocm/apt/6.4.1 noble main" | sudo tee /etc/apt/sources.list.d/rocm.list
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.gpg] https://repo.radeon.com/rocm/apt/7.2.3 noble main" | sudo tee /etc/apt/sources.list.d/rocm.list
           sudo tee /etc/apt/preferences.d/rocm-pin-600 << 'EOF'
           Package: *
           Pin: release o=repo.radeon.com
@@ -164,6 +163,7 @@ jobs:
           export PATH="/opt/rocm/bin:/opt/rocm/llvm/bin:$PATH"
           export CC="/opt/rocm/llvm/bin/clang"
           export CXX="/opt/rocm/llvm/bin/clang++"
+          sed -i "s/'-DUSE_HIP'/'-DUSE_HIP', '-DHIPBLAS_V2'/g" meson.build
           which hipcc && hipcc --version
           meson setup build \
             --buildtype=release \
