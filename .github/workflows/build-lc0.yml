@@ -26,9 +26,6 @@ jobs:
           ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
           submodules: recursive
 
-      - name: Install build tools
-        run: brew install meson ninja
-
       - name: Select Xcode and install build tools
         run: |
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
@@ -54,7 +51,7 @@ jobs:
           name: lc0-macos-arm64-metal
           path: lc0-macos-arm64-metal
 
-  # 2. Windows x86_64 (DirectX 12 cross-vendor GPU + Eigen CPU fallback, static runtime)
+  # 2. Windows x86_64 (DirectX 12 cross-vendor GPU + Eigen CPU fallback)
   build-windows-dx12:
     runs-on: windows-latest
     steps:
@@ -142,40 +139,45 @@ jobs:
           submodules: recursive
 
       - name: Install ROCm HIP toolchain and build dependencies
-       run: |
-        sudo apt-get update
-        sudo apt-get install -y wget gnupg2 perl meson ninja-build libopenblas-dev zlib1g-dev libxml2
-        if ! ldconfig -p | grep -q "libxml2.so.2"; then
-         LIBXML2_SO=$(find /usr/lib -name "libxml2.so.*" | head -n 1)
-         sudo ln -sf "$LIBXML2_SO" /usr/local/lib/libxml2.so.2
-         sudo ldconfig
-        fi
-        wget -q -O - https://repo.radeon.com/rocm/rocm.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/rocm.gpg
-        echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.gpg] https://repo.radeon.com/rocm/apt/6.4.1 noble main" | sudo tee /etc/apt/sources.list.d/rocm.list
-        printf 'Package: *\nPin: release o=repo.radeon.com\nPin-Priority: 600\n' | sudo tee /etc/apt/preferences.d/rocm-pin-600
-        sudo apt-get update
-        sudo apt-get install -y rocm-core hipcc hip-dev hipblas-dev rocm-device-libs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg2 perl meson ninja-build libopenblas-dev zlib1g-dev libxml2
+          if ! ldconfig -p | grep -q "libxml2.so.2"; then
+            LIBXML2_SO=$(find /usr/lib -name "libxml2.so.*" | head -n 1)
+            sudo ln -sf "$LIBXML2_SO" /usr/local/lib/libxml2.so.2
+            sudo ldconfig
+          fi
+          wget -q -O - https://repo.radeon.com/rocm/rocm.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/rocm.gpg
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.gpg] https://repo.radeon.com/rocm/apt/6.4.1 noble main" | sudo tee /etc/apt/sources.list.d/rocm.list
+          sudo tee /etc/apt/preferences.d/rocm-pin-600 << 'EOF'
+          Package: *
+          Pin: release o=repo.radeon.com
+          Pin-Priority: 600
+          EOF
+          sudo apt-get update
+          sudo apt-get install -y rocm-core hipcc hip-dev hipblas-dev rocm-device-libs
+
       - name: Configure and build (AMD HIP)
-      run: |
-        export ROCM_PATH="/opt/rocm"
-        export PATH="/opt/rocm/bin:/opt/rocm/llvm/bin:$PATH"
-        export CC="/opt/rocm/llvm/bin/clang"
-        export CXX="/opt/rocm/llvm/bin/clang++"
-        which hipcc && hipcc --version
-        meson setup build \
-         --buildtype=release \
-         --force-fallback-for=abseil-cpp \
-         -Ddefault_library=static \
-         -Dprefer_static=true \
-         -Dcpp_args="-DHIPBLAS_V2" \
-         -Dhip=true \
-         -Damd_gfx="gfx1030,gfx1100,gfx1101,gfx1102,gfx1150" \
-         -Dblas=true \
-         -Dopenblas=true \
-         -Dgtest=false
-        ninja -C build
-        strip build/lc0
-        cp build/lc0 lc0-linux-x64-amd-hip
+        run: |
+          export ROCM_PATH="/opt/rocm"
+          export PATH="/opt/rocm/bin:/opt/rocm/llvm/bin:$PATH"
+          export CC="/opt/rocm/llvm/bin/clang"
+          export CXX="/opt/rocm/llvm/bin/clang++"
+          which hipcc && hipcc --version
+          meson setup build \
+            --buildtype=release \
+            --force-fallback-for=abseil-cpp \
+            -Ddefault_library=static \
+            -Dprefer_static=true \
+            -Dcpp_args="-DHIPBLAS_V2" \
+            -Dhip=true \
+            -Damd_gfx="gfx1030,gfx1100,gfx1101,gfx1102,gfx1150" \
+            -Dblas=true \
+            -Dopenblas=true \
+            -Dgtest=false
+          ninja -C build
+          strip build/lc0
+          cp build/lc0 lc0-linux-x64-amd-hip
 
       - name: Upload Linux AMD binary
         uses: actions/upload-artifact@v4
@@ -193,13 +195,13 @@ jobs:
         run: |
           apt-get update
           apt-get install -y git meson ninja-build libopenblas-dev zlib1g-dev
+
       - name: Checkout Lc0
         uses: actions/checkout@v4
         with:
           repository: LeelaChessZero/lc0
           ref: ${{ github.event.inputs.lc0_ref || github.ref_name }}
           submodules: recursive
-
 
       - name: Configure and build (NVIDIA CUDA + cuDNN)
         run: |
@@ -208,6 +210,7 @@ jobs:
             --force-fallback-for=abseil-cpp \
             -Ddefault_library=static \
             -Dprefer_static=true \
+            -Dcuda=true \
             -Dcudnn=true \
             -Dblas=true \
             -Dopenblas=true \
