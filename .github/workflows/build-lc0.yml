@@ -15,6 +15,22 @@ permissions:
   contents: write
 
 jobs:
+# 0. Resolve upstream Lc0 ref once for all build jobs
+  resolve-ref:
+    runs-on: ubuntu-latest
+    outputs:
+      lc0_ref: ${{ steps.ref.outputs.lc0_ref }}
+    steps:
+      - id: ref
+        run: |
+          if [ -n "${{ github.event.inputs.lc0_ref }}" ]; then
+            REF="${{ github.event.inputs.lc0_ref }}"
+          elif [[ "$GITHUB_REF_NAME" == lc0-* ]]; then
+            REF="v${GITHUB_REF_NAME#lc0-}"
+          else
+            REF="master"
+          fi
+          echo "lc0_ref=$REF" >> "$GITHUB_OUTPUT"
   # 1. macOS Apple Silicon (Metal GPU + Accelerate CPU fallback)
   build-macos-metal:
     runs-on: macos-15
