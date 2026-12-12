@@ -153,12 +153,16 @@ jobs:
 
       - name: Configure and build (AMD HIP)
         run: |
-          export PATH="/opt/rocm/bin:$PATH"
+          export ROCM_PATH="/opt/rocm"
+          export PATH="/opt/rocm/bin:/opt/rocm/llvm/bin:$PATH"
+          export CXX="/opt/rocm/bin/hipcc"
+          which hipcc && hipcc --version
           meson setup build \
             --buildtype=release \
             --force-fallback-for=abseil-cpp \
             -Ddefault_library=static \
             -Dprefer_static=true \
+            -Dcpp_args="-DHIPBLAS_V2" \
             -Dhip=true \
             -Damd_gfx="gfx1030,gfx1100,gfx1101,gfx1102,gfx1150" \
             -Dblas=true \
